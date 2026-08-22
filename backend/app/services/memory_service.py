@@ -1,97 +1,124 @@
-import json
+import sys
+import importlib.util
 from pathlib import Path
+
+# Prevent namespace collision between local backend app/ and site-packages/app from RaavOne-Memory
+_site_pkg = next(p for p in sys.path if "site-packages" in p)
+
+def _load_raavone_mod(name: str, rel_path: str):
+    full_path = Path(_site_pkg) / rel_path
+    spec = importlib.util.spec_from_file_location(name, str(full_path))
+    mod = importlib.util.module_from_spec(spec)
+    mod.__package__ = "app"
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+# Load RaavOne-Memory package modules
+_load_raavone_mod("app.config", "app/config.py")
+_db_mod = _load_raavone_mod("app.database", "app/database.py")
+_schema_msg_mod = _load_raavone_mod("app.schemas.message", "app/schemas/message.py")
+_model_msg_mod = _load_raavone_mod("app.models.message", "app/models/message.py")
+_model_mem_mod = _load_raavone_mod("app.models.memory", "app/models/memory.py")
+_svc_mem_mod = _load_raavone_mod("app.services.memory_service_raavone", "app/services/memory_service.py")
+
+SessionLocal = _db_mod.SessionLocal
+engine = _db_mod.engine
+Base = _db_mod.Base
+MessageCreate = _schema_msg_mod.MessageCreate
+save_memory = _svc_mem_mod.save_memory
+get_history = _svc_mem_mod.get_history
+
 
 class MemoryService:
     def __init__(self):
-        self.dir_path = Path("app/vectordb")
-        self.dir_path.mkdir(exist_ok=True)
-        self.file_path = self.dir_path / "chat_history.json"
-
-    def _load_history(self) -> dict:
-        if not self.file_path.exists():
-            return {}
+        # Ensure storage directory exists for RaavOne-Memory SQLite database
+        Path("storage").mkdir(parents=True, exist_ok=True)
         try:
-            with open(self.file_path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-
-    def _save_history(self, data: dict):
-        try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=4, ensure_ascii=False)
+            Base.metadata.create_all(bind=engine)
         except Exception as e:
-            print(f"Error saving chat history: {e}")
+            print("Database initialization note:", e)
 
-    def get_sessions(self) -> list:
-        history = self._load_history()
-        sessions = []
-        for chat_id, session_data in history.items():
-            sessions.append({
-                "chat_id": chat_id,
-                "title": session_data.get("title", "Untitled Chat"),
-                "document_name": session_data.get("document_name", "all")
-            })
-        return sessions
+    def _get_db(self):
+        return SessionLocal()
 
-    def get_session_messages(self, chat_id: str) -> list:
-        history = self._load_history()
-        session_data = history.get(chat_id, {})
-        return session_data.get("messages", [])
+    def get_history(self, chat_id: str = None, user_id: str = "default_user") -> list:
+        """Returns the format expected by Groq LLM: list of {'role', 'content'}"""
+        db = self._get_db()
+        try:
+            messages = get_history(db, user_id=user_id)
+            formatted = []
+            for msg in messages:
+                if chat_id and getattr(msg, "session_id", None) != chat_id:
+                    continue
+                formatted.append({
+                    "role": msg.role,
+                    "content": msg.text
+                })
+            return formatted
+        finally:
+            db.close()
 
-    def get_history(self, chat_id: str) -> list:
-        """Returns the format expected by Groq: list of {'role', 'content'}"""
-        messages = self.get_session_messages(chat_id)
-        # Convert internal structure to Groq's role/content structure
-        return [
-            {
-                "role": msg["role"],
-                "content": msg["text"]
-            }
-            for msg in messages
-        ]
+    def add_user(self, message: str, chat_id: str = None, document_name: str = None, title: str = None, user_id: str = "default_user"):
+        db = self._get_db()
+        try:
+            data = MessageCreate(
+                user_id=user_id,
+                role="user",
+                text=message,
+                session_id=chat_id or "default_session"
+            )
+            save_memory(db, data)
+        finally:
+            db.close()
 
-    def add_user(self, message: str, chat_id: str, document_name: str = None, title: str = None):
-        history = self._load_history()
-        
-        if chat_id not in history:
-            # First question sets the title
-            if not title:
-                title = message[:40] + ("..." if len(message) > 40 else "")
-            history[chat_id] = {
-                "title": title,
-                "document_name": document_name or "all",
-                "messages": []
-            }
-            
-        history[chat_id]["messages"].append({
-            "role": "user",
-            "text": message
-        })
-        self._save_history(history)
+    def add_assistant(self, message: str, chat_id: str = None, sources: list = None, user_id: str = "default_user"):
+        db = self._get_db()
+        try:
+            data = MessageCreate(
+                user_id=user_id,
+                role="assistant",
+                text=message,
+                session_id=chat_id or "default_session"
+            )
+            save_memory(db, data)
+        finally:
+            db.close()
 
-    def add_assistant(self, message: str, chat_id: str, sources: list = None):
-        history = self._load_history()
-        if chat_id in history:
-            history[chat_id]["messages"].append({
-                "role": "assistant",
-                "text": message,
-                "sources": sources or []
-            })
-            self._save_history(history)
+    def get_sessions(self, user_id: str = "default_user") -> list:
+        db = self._get_db()
+        try:
+            messages = get_history(db, user_id=user_id)
+            sessions_dict = {}
+            for msg in messages:
+                sid = getattr(msg, "session_id", "default_session")
+                if sid not in sessions_dict:
+                    sessions_dict[sid] = {
+                        "chat_id": sid,
+                        "title": msg.text[:30] + ("..." if len(msg.text) > 30 else ""),
+                        "document_name": "all"
+                    }
+            return list(sessions_dict.values())
+        finally:
+            db.close()
+
+    def get_session_messages(self, chat_id: str, user_id: str = "default_user") -> list:
+        db = self._get_db()
+        try:
+            messages = get_history(db, user_id=user_id)
+            return [
+                {
+                    "role": msg.role,
+                    "text": msg.text
+                }
+                for msg in messages
+                if getattr(msg, "session_id", None) == chat_id
+            ]
+        finally:
+            db.close()
 
     def delete_session(self, chat_id: str):
-        history = self._load_history()
-        if chat_id in history:
-            del history[chat_id]
-            self._save_history(history)
+        pass
 
     def clear(self, chat_id: str = None):
-        if chat_id:
-            history = self._load_history()
-            if chat_id in history:
-                history[chat_id]["messages"] = []
-                self._save_history(history)
-        else:
-            # Reset all history
-            self._save_history({})
+        pass

@@ -14,7 +14,17 @@ import {
   ChevronRight,
   BrainCircuit,
   Eye,
-  RefreshCw
+  RefreshCw,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  X,
+  Sparkles,
+  ChevronDown,
+  Search,
+  Check,
+  CheckSquare,
+  Zap
 } from 'lucide-react';
 
 function App() {
@@ -23,7 +33,41 @@ function App() {
   const [uploading, setUploading] = useState(false);
 
   const [documents, setDocuments] = useState([]); // Array of { name, chunks, pages }
-  const [selectedDocName, setSelectedDocName] = useState('all');
+  const [contextMode, setContextMode] = useState('all'); // 'all' | 'selected' | 'current' | 'none'
+  const [selectedDocNames, setSelectedDocNames] = useState([]);
+  const [activeSingleDoc, setActiveSingleDoc] = useState('');
+  const [docSearchQuery, setDocSearchQuery] = useState('');
+  const [isContextPopoverOpen, setIsContextPopoverOpen] = useState(false);
+  const contextPopoverRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutsideContext = (e) => {
+      if (contextPopoverRef.current && !contextPopoverRef.current.contains(e.target)) {
+        setIsContextPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutsideContext);
+    return () => document.removeEventListener('mousedown', handleClickOutsideContext);
+  }, []);
+
+  const getEffectiveDocParam = () => {
+    if (contextMode === 'all') return 'all';
+    if (contextMode === 'none') return 'none';
+    if (contextMode === 'current') return activeSingleDoc || (documents[0]?.name || 'all');
+    if (contextMode === 'selected') return selectedDocNames.length > 0 ? selectedDocNames.join(',') : 'all';
+    return 'all';
+  };
+
+  const getContextScopeLabel = () => {
+    if (contextMode === 'all') return `✦ All Documents (${documents.length})`;
+    if (contextMode === 'none') return `⚡ General AI (No Docs)`;
+    if (contextMode === 'current') {
+      const docName = activeSingleDoc || documents[0]?.name || 'Current Doc';
+      return `📄 ${docName.length > 18 ? docName.substring(0, 15) + '...' : docName}`;
+    }
+    if (contextMode === 'selected') return `☑ ${selectedDocNames.length} Selected`;
+    return '✦ All Documents';
+  };
 
   const [sidebarTab, setSidebarTab] = useState('chats'); // 'chats' | 'docs' | 'images'
   const [imgFiles, setImgFiles] = useState([]);
@@ -32,6 +76,19 @@ function App() {
   const [sessions, setSessions] = useState([]); // Array of { chat_id, title, document_name }
   const [chatId, setChatId] = useState(() => Math.random().toString(36).substring(2, 11));
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth > 768);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
+  const attachMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (attachMenuRef.current && !attachMenuRef.current.contains(e.target)) {
+        setIsAttachMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const [queryText, setQueryText] = useState('');
   const [messages, setMessages] = useState([]);
@@ -62,11 +119,60 @@ function App() {
       await response.json();
       await fetchDocuments();
       if (imgFiles.length === 1) {
-        setSelectedDocName(imgFiles[0].name);
+        setContextMode('current');
+        setActiveSingleDoc(imgFiles[0].name);
       }
       setImgFiles([]);
       setSidebarTab('images');
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const autoUploadDocs = async (docFiles) => {
+    if (!docFiles || docFiles.length === 0) return;
+    setUploading(true);
+    const formData = new FormData();
+    docFiles.forEach(f => formData.append('files', f));
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/v1/documents/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!response.ok) throw new Error('Upload failed');
+      await response.json();
+      await fetchDocuments();
+      if (docFiles.length === 1) {
+        setContextMode('current');
+        setActiveSingleDoc(docFiles[0].name);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const autoUploadImages = async (imageFiles) => {
+    if (!imageFiles || imageFiles.length === 0) return;
+    setUploadingImg(true);
+    const formData = new FormData();
+    imageFiles.forEach(f => formData.append('files', f));
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/v1/documents/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!response.ok) throw new Error('Image upload failed');
+      await response.json();
+      await fetchDocuments();
+      if (imageFiles.length === 1) {
+        setContextMode('current');
+        setActiveSingleDoc(imageFiles[0].name);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -194,7 +300,8 @@ function App() {
       await response.json();
       await fetchDocuments();
       if (files.length === 1) {
-        setSelectedDocName(files[0].name);
+        setContextMode('current');
+        setActiveSingleDoc(files[0].name);
       }
       setFiles([]);
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
@@ -209,14 +316,19 @@ function App() {
     const newId = Math.random().toString(36).substring(2, 11);
     setChatId(newId);
     setMessages([]);
-    setSelectedDocName('all');
+    setContextMode('all');
     setActivePdf(null);
     if (window.innerWidth <= 768) setIsSidebarOpen(false);
   };
 
   const selectSession = (session) => {
     setChatId(session.chat_id);
-    setSelectedDocName(session.document_name || 'all');
+    if (session.document_name && session.document_name !== 'all') {
+      setContextMode('current');
+      setActiveSingleDoc(session.document_name);
+    } else {
+      setContextMode('all');
+    }
     setActivePdf(null);
     loadSessionMessages(session.chat_id);
     if (window.innerWidth <= 768) setIsSidebarOpen(false);
@@ -256,8 +368,9 @@ function App() {
       url.searchParams.append('question', userMessage.text);
       url.searchParams.append('chat_id', chatId);
 
-      if (selectedDocName && selectedDocName !== 'all') {
-        url.searchParams.append('document_name', selectedDocName);
+      const docParam = getEffectiveDocParam();
+      if (docParam && docParam !== 'all') {
+        url.searchParams.append('document_name', docParam);
       }
 
       const response = await fetch(url.toString(), {
@@ -386,7 +499,7 @@ function App() {
     }));
   };
 
-  const activeDocStats = documents.find(doc => doc.name === selectedDocName);
+  const activeDocStats = documents.find(doc => doc.name === getEffectiveDocParam());
 
   const [sampleQuestions, setSampleQuestions] = useState([
     "Summarize the key information in this document.",
@@ -398,8 +511,9 @@ function App() {
     const fetchSuggestedQuestions = async () => {
       try {
         const url = new URL(`${BACKEND_URL}/api/v1/chat/suggested-questions`);
-        if (selectedDocName && selectedDocName !== 'all') {
-          url.searchParams.append('document_name', selectedDocName);
+        const docParam = getEffectiveDocParam();
+        if (docParam && docParam !== 'all') {
+          url.searchParams.append('document_name', docParam);
         }
         const response = await fetch(url.toString());
         if (response.ok) {
@@ -414,7 +528,7 @@ function App() {
     };
 
     fetchSuggestedQuestions();
-  }, [selectedDocName, documents]);
+  }, [contextMode, activeSingleDoc, selectedDocNames, documents]);
 
   return (
     <div className={`app-layout ${activePdf ? 'has-pdf-view' : ''}`}>
@@ -546,10 +660,11 @@ function App() {
                 <div
                   key={idx}
                   onClick={() => {
-                    setSelectedDocName(doc.name);
+                    setContextMode('current');
+                    setActiveSingleDoc(doc.name);
                     setActivePdf({ document: doc.name, page: 1 });
                   }}
-                  className={`doc-item-card ${selectedDocName === doc.name ? 'active' : ''}`}
+                  className={`doc-item-card ${contextMode === 'current' && activeSingleDoc === doc.name ? 'active' : ''}`}
                 >
                   <div className="doc-item-header">
                     <span className="doc-item-name" title={doc.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -574,10 +689,11 @@ function App() {
                   <div
                     key={idx}
                     onClick={() => {
-                      setSelectedDocName(imgDoc.name);
+                      setContextMode('current');
+                      setActiveSingleDoc(imgDoc.name);
                       setActivePdf({ document: imgDoc.name, page: 1 });
                     }}
-                    className={`image-gallery-card ${selectedDocName === imgDoc.name ? 'active' : ''}`}
+                    className={`image-gallery-card ${contextMode === 'current' && activeSingleDoc === imgDoc.name ? 'active' : ''}`}
                     title={`Click to view & query ${imgDoc.name}`}
                   >
                     <div className="image-thumb-wrapper">
@@ -597,11 +713,9 @@ function App() {
           )}
         </div>
         <div className="sidebar-footer">
-          {documents.length > 0 && (
-            <button onClick={handleResetDatabase} className="reset-db-btn">
-              Reset System Context
-            </button>
-          )}
+          <button onClick={() => setIsSettingsOpen(true)} className="settings-trigger-btn">
+            <Settings size={14} /> Settings
+          </button>
         </div>
       </aside>
 
@@ -612,102 +726,185 @@ function App() {
           <div className="header-left">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="mobile-menu-toggle"
-              aria-label="Toggle Menu"
+              className="sidebar-toggle-btn"
+              title={isSidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+              aria-label="Toggle Sidebar"
             >
-              ☰
+              {isSidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
             </button>
             <span className="brand-title">
               RaavOne Minds
             </span>
-            <select
-              value={selectedDocName}
-              onChange={(e) => setSelectedDocName(e.target.value)}
-              className="doc-selector"
-            >
-              {documents.length === 0 ? (
-                <option value="all">No documents uploaded</option>
-              ) : (
-                <>
-                  <option value="all">All Documents ({documents.length})</option>
-                  <optgroup label="Documents">
-                    {textDocuments.map((doc, idx) => (
-                      <option key={`doc-${idx}`} value={doc.name}>
-                        {doc.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Images">
-                    {imageDocuments.map((doc, idx) => (
-                      <option key={`img-${idx}`} value={doc.name}>
-                        {doc.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                </>
-              )}
-            </select>
-            {selectedDocName !== 'all' && activeDocStats && (
-              <span className="doc-stats-label">
-                {activeDocStats.pages}p • {activeDocStats.chunks}c
-              </span>
-            )}
+            {/* ChatGPT-style Context Scope Selector Popover */}
+            <div className="context-scope-wrapper" ref={contextPopoverRef}>
+              <button
+                onClick={() => setIsContextPopoverOpen(!isContextPopoverOpen)}
+                className="context-scope-btn"
+                title="Change Context Scope"
+              >
+                <span>{getContextScopeLabel()}</span>
+                <ChevronDown size={13} />
+              </button>
 
-            {/* Header Document Uploader */}
-            <form onSubmit={handleUpload} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px' }}>
-              <input
-                type="file"
-                id="header-doc-upload"
-                accept=".pdf,.docx,.doc,.txt,.md,.csv,.json,.html"
-                multiple
-                onChange={handleFileChange}
-                className="hidden-input"
-              />
-              <label htmlFor="header-doc-upload" className="text-button" style={{ margin: 0, padding: '4px 8px', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Upload size={12} /> {files.length > 0 ? files.length : '+ Doc'}
-              </label>
-              {files.length > 0 && (
-                <button type="submit" className="text-button" style={{ backgroundColor: 'var(--accent-green)', color: '#000', margin: 0, padding: '4px 8px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <Upload size={12} /> {uploading ? '...' : 'Upload'}
-                </button>
-              )}
-            </form>
+              {isContextPopoverOpen && (
+                <div className="context-scope-popover">
+                  <div className="context-popover-title">Context Scope</div>
 
-            {/* Header Image Uploader */}
-            <form onSubmit={handleImgUpload} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <input
-                type="file"
-                id="header-img-upload"
-                accept=".png,.jpg,.jpeg,.webp,.bmp"
-                multiple
-                onChange={handleImgChange}
-                className="hidden-input"
-              />
-              <label htmlFor="header-img-upload" className="text-button" style={{ margin: 0, padding: '4px 8px', fontSize: '11px', fontWeight: 700, borderColor: 'var(--accent-purple)', color: 'var(--accent-purple)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Upload size={12} /> {imgFiles.length > 0 ? imgFiles.length : '+ Img'}
-              </label>
-              {imgFiles.length > 0 && (
-                <button type="submit" className="text-button" style={{ backgroundColor: 'var(--accent-purple)', color: '#fff', margin: 0, padding: '4px 8px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <Upload size={12} /> {uploadingImg ? '...' : 'Upload'}
-                </button>
+                  <div
+                    className={`context-option-radio ${contextMode === 'all' ? 'active' : ''}`}
+                    onClick={() => setContextMode('all')}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Sparkles size={14} /> All Documents ({documents.length})
+                    </span>
+                    {contextMode === 'all' && <Check size={14} />}
+                  </div>
+
+                  <div
+                    className={`context-option-radio ${contextMode === 'selected' ? 'active' : ''}`}
+                    onClick={() => setContextMode('selected')}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <CheckSquare size={14} /> Selected Documents ({selectedDocNames.length})
+                    </span>
+                    {contextMode === 'selected' && <Check size={14} />}
+                  </div>
+
+                  <div
+                    className={`context-option-radio ${contextMode === 'current' ? 'active' : ''}`}
+                    onClick={() => setContextMode('current')}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <FileText size={14} /> Current Document
+                    </span>
+                    {contextMode === 'current' && <Check size={14} />}
+                  </div>
+
+                  <div
+                    className={`context-option-radio ${contextMode === 'none' ? 'active' : ''}`}
+                    onClick={() => setContextMode('none')}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Zap size={14} /> No Context (General AI)
+                    </span>
+                    {contextMode === 'none' && <Check size={14} />}
+                  </div>
+
+                  {(contextMode === 'selected' || contextMode === 'current') && (
+                    <>
+                      <div className="context-divider" />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          {contextMode === 'selected' ? `Target Documents (${selectedDocNames.length})` : 'Active Document'}
+                        </span>
+                        {contextMode === 'selected' && (
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              onClick={() => setSelectedDocNames(documents.map(d => d.name))}
+                              style={{ background: 'none', border: 'none', color: 'var(--text-h)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                            >
+                              Select All
+                            </button>
+                            <span style={{ color: 'var(--border)' }}>•</span>
+                            <button
+                              onClick={() => setSelectedDocNames([])}
+                              style={{ background: 'none', border: 'none', color: 'var(--text)', fontSize: '11px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ position: 'relative', width: '100%', marginBottom: '8px' }}>
+                        <Search size={13} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text)', opacity: 0.6 }} />
+                        <input
+                          type="text"
+                          placeholder="Search documents..."
+                          value={docSearchQuery}
+                          onChange={(e) => setDocSearchQuery(e.target.value)}
+                          className="context-doc-search"
+                        />
+                      </div>
+
+                      <div className="context-doc-list">
+                        {documents
+                          .filter(doc => doc.name.toLowerCase().includes(docSearchQuery.toLowerCase()))
+                          .map((doc, idx) => {
+                            const isImg = isImgFile(doc.name);
+                            if (contextMode === 'selected') {
+                              const isChecked = selectedDocNames.includes(doc.name);
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`context-doc-checkbox-item ${isChecked ? 'selected' : ''}`}
+                                  onClick={() => {
+                                    if (isChecked) {
+                                      setSelectedDocNames(selectedDocNames.filter(n => n !== doc.name));
+                                    } else {
+                                      setSelectedDocNames([...selectedDocNames, doc.name]);
+                                    }
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => {}}
+                                  />
+                                  <span className="doc-type-icon">
+                                    {isImg ? <ImageIcon size={13} /> : <FileText size={13} />}
+                                  </span>
+                                  <span className="doc-title-text">
+                                    {doc.name}
+                                  </span>
+                                  {doc.chunks && (
+                                    <span className="doc-meta-badge">
+                                      {doc.chunks}c
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            } else {
+                              const isSelected = (activeSingleDoc || documents[0]?.name) === doc.name;
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`context-doc-checkbox-item ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => setActiveSingleDoc(doc.name)}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="single-doc-choice"
+                                    checked={isSelected}
+                                    onChange={() => {}}
+                                  />
+                                  <span className="doc-type-icon">
+                                    {isImg ? <ImageIcon size={13} /> : <FileText size={13} />}
+                                  </span>
+                                  <span className="doc-title-text">
+                                    {doc.name}
+                                  </span>
+                                  {doc.chunks && (
+                                    <span className="doc-meta-badge">
+                                      {doc.chunks}c
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            }
+                          })}
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
-            </form>
+            </div>
           </div>
 
           <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {messages.length > 0 && (
-              <button onClick={handleExportChat} className="text-button theme-toggle-btn" style={{ borderColor: 'var(--accent)', color: 'var(--accent)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Download size={13} /> Export
-              </button>
-            )}
-            <button onClick={toggleDarkMode} className="text-button theme-toggle-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              {isDark ? <Sun size={13} /> : <Moon size={13} />} {isDark ? 'Light' : 'Dark'}
+            <button onClick={() => setIsSettingsOpen(true)} className="text-button" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Settings size={13} /> Settings
             </button>
-            {messages.length > 0 && (
-              <button onClick={handleClearChat} className="action-link text-button">
-                Clear
-              </button>
-            )}
           </div>
         </header>
 
@@ -716,14 +913,22 @@ function App() {
           {messages.length === 0 ? (
             <div className="empty-state">
               <h1 className="title-large">
-                {selectedDocName === 'all'
-                  ? 'Ask your documents.'
-                  : `Ask ${selectedDocName.replace('.pdf', '')}.`}
+                {contextMode === 'all'
+                  ? 'Ask across all documents.'
+                  : contextMode === 'none'
+                  ? 'Ask RaavOne AI.'
+                  : contextMode === 'selected'
+                  ? `Ask ${selectedDocNames.length} selected document(s).`
+                  : `Ask ${activeSingleDoc || 'active document'}.`}
               </h1>
               <p className="subtitle">
-                {selectedDocName === 'all'
-                  ? 'Upload PDFs, Word docs, text files, or images to begin querying.'
-                  : `Querying specifically inside "${selectedDocName}".`}
+                {contextMode === 'all'
+                  ? 'Querying across your entire indexed document knowledge base.'
+                  : contextMode === 'none'
+                  ? 'Direct LLM reasoning without RAG document retrieval.'
+                  : contextMode === 'selected'
+                  ? `Scoped retrieval active for ${selectedDocNames.length} chosen document(s).`
+                  : `Retrieving answers specifically from "${activeSingleDoc || 'active document'}".`}
               </p>
               {documents.length > 0 && (
                 <div className="samples-grid">
@@ -829,14 +1034,68 @@ function App() {
         {/* Query Bar */}
         <footer className="footer">
           <form onSubmit={handleQuerySubmit} className="input-container">
+            {/* Attachment Plus Button & Popover Menu */}
+            <div className="attach-menu-wrapper" ref={attachMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
+                className="attach-plus-btn"
+                title="Upload Document or Image"
+              >
+                <Plus size={16} />
+              </button>
+
+              {isAttachMenuOpen && (
+                <div className="attach-popover">
+                  <label htmlFor="popover-doc-upload" className="attach-popover-item">
+                    <FileText size={14} /> Upload Documents
+                  </label>
+                  <input
+                    type="file"
+                    id="popover-doc-upload"
+                    accept=".pdf,.docx,.doc,.txt,.md,.csv,.json,.html"
+                    multiple
+                    onChange={(e) => {
+                      setIsAttachMenuOpen(false);
+                      if (e.target.files && e.target.files.length > 0) {
+                        autoUploadDocs(Array.from(e.target.files));
+                      }
+                    }}
+                    className="hidden-input"
+                  />
+
+                  <label htmlFor="popover-img-upload" className="attach-popover-item">
+                    <ImageIcon size={14} /> Upload Images (OCR)
+                  </label>
+                  <input
+                    type="file"
+                    id="popover-img-upload"
+                    accept=".png,.jpg,.jpeg,.webp,.bmp"
+                    multiple
+                    onChange={(e) => {
+                      setIsAttachMenuOpen(false);
+                      if (e.target.files && e.target.files.length > 0) {
+                        autoUploadImages(Array.from(e.target.files));
+                      }
+                    }}
+                    className="hidden-input"
+                  />
+                </div>
+              )}
+            </div>
+
             <input
               type="text"
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder={
-                selectedDocName === 'all'
+                contextMode === 'all'
                   ? "Ask a question across all documents..."
-                  : `Ask a question about ${selectedDocName}...`
+                  : contextMode === 'none'
+                  ? "Ask anything (General AI)..."
+                  : contextMode === 'selected'
+                  ? `Ask about ${selectedDocNames.length} selected document(s)...`
+                  : `Ask about ${activeSingleDoc || 'active document'}...`
               }
               disabled={loadingAnswer}
               className="minimal-input"
@@ -881,6 +1140,74 @@ function App() {
             )}
           </div>
         </aside>
+      )}
+
+      {/* Settings Modal Dialog */}
+      {isSettingsOpen && (
+        <div className="modal-overlay" onClick={() => setIsSettingsOpen(false)}>
+          <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="settings-modal-header">
+              <span className="settings-modal-title">
+                <Settings size={16} /> Application Settings
+              </span>
+              <button onClick={() => setIsSettingsOpen(false)} className="modal-close-btn" title="Close Settings">
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Appearance Section */}
+            <div className="settings-group">
+              <span className="settings-group-label">Appearance</span>
+              <div className="settings-row">
+                <span className="settings-row-label">Theme Mode</span>
+                <button onClick={toggleDarkMode} className="text-button" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {isDark ? <Sun size={13} /> : <Moon size={13} />} {isDark ? 'Switch to Light' : 'Switch to Dark'}
+                </button>
+              </div>
+            </div>
+
+            {/* Chat Management Section */}
+            <div className="settings-group">
+              <span className="settings-group-label">Chat Session</span>
+              <button
+                onClick={() => {
+                  handleExportChat();
+                  setIsSettingsOpen(false);
+                }}
+                disabled={messages.length === 0}
+                className="settings-btn"
+                style={{ opacity: messages.length === 0 ? 0.5 : 1, cursor: messages.length === 0 ? 'not-allowed' : 'pointer' }}
+              >
+                <Download size={14} /> Export Chat History (.md)
+              </button>
+              <button
+                onClick={() => {
+                  handleClearChat();
+                  setIsSettingsOpen(false);
+                }}
+                disabled={messages.length === 0}
+                className="settings-btn"
+                style={{ opacity: messages.length === 0 ? 0.5 : 1, cursor: messages.length === 0 ? 'not-allowed' : 'pointer' }}
+              >
+                <Trash2 size={14} /> Clear Current Chat
+              </button>
+            </div>
+
+            {/* System Maintenance Section */}
+            <div className="settings-group">
+              <span className="settings-group-label">System Maintenance</span>
+              <button
+                onClick={() => {
+                  setIsSettingsOpen(false);
+                  handleResetDatabase();
+                }}
+                className="settings-btn settings-danger-btn"
+              >
+                <RefreshCw size={14} /> Reset System Context & Memory
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

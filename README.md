@@ -3,52 +3,47 @@
 </p>
 <div align="center">
 
-<h1>🧠 RaavOne Minds v1.4</h1>
+<h1>🧠 RaavOne Minds v1.5</h1>
 
 </div>
 
 <div align="center">
 
-<h3>✨ Local-First Multi-Format RAG & OCR Assistant with a Beautiful Interactive GUI</h3>
+<h3>✨ Local-First Multi-Format RAG & OCR Assistant with RaavOne-Memory & Professional GUI</h3>
 
 <p>
-  <img alt="Version" src="https://img.shields.io/badge/Version-v1.4-blue">
+  <img alt="Version" src="https://img.shields.io/badge/Version-v1.5-black">
+  <img alt="RaavOne Memory" src="https://img.shields.io/badge/SDK-RaavOne--Memory-6366f1">
   <img alt="React" src="https://img.shields.io/badge/Frontend-React-61DAFB?logo=react&logoColor=white">
   <img alt="Vite" src="https://img.shields.io/badge/Bundler-Vite-646CFF?logo=vite&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white">
   <img alt="FAISS" src="https://img.shields.io/badge/VectorDB-FAISS-1f2937">
-  <img alt="OCR" src="https://img.shields.io/badge/OCR-OCR.space-orange">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-green">
 </p>
 
-<p><b>Multi-Format Uploads • OCR for Scans & Images • Batch Processing • Page-Level Citations • Local Privacy</b></p>
+<p><b>Multi-Format Uploads • OCR for Scans & Images • RaavOne-Memory SDK • ChatGPT Scope Selector • Collapsible Sidebar</b></p>
 
 </div>
 
 ---
 
+## 🆕 What's New in v1.5
+
+- 🧠 **RaavOne-Memory SDK Integration**: Native SQLite memory system tracking conversation turns, persistent sessions, memory importance ratings (1-5), and user preferences.
+- ✦ **ChatGPT-Style Context Scope Selector**: Flexible popover menu allowing users to switch retrieval scope between:
+  - `✦ All Documents`: Full knowledge base RAG search
+  - `☑ Selected Documents`: Multi-select specific documents via interactive checkboxes & live search
+  - `📄 Current Document`: Target a single active file
+  - `⚡ No Context (General AI)`: Direct LLM reasoning mode without document retrieval
+- ➕ **Inline Attachment Button**: Circular `+` button placed inside the chat input bar for single-click document and OCR image uploads.
+- ⚙️ **Unified Settings Modal**: Centralized application settings popup containing Theme Toggles, Markdown History Exporting, Chat Clearing, and System Context Resets.
+- 📐 **Collapsible Sidebar**: One-click header toggle button (`PanelLeftClose` / `PanelLeftOpen`) to collapse the sidebar for maximum reading screen space.
+- 🖤 **Pure Minimal Monochrome Aesthetic**: Pure black-and-white theme, zero colored gradients, refined typography (Sora, Inter, JetBrains Mono), and modern card layouts.
+
+---
+
 ## 🆕 What's New in v1.4
 - 🔍 **Hybrid Search**: Seamlessly combines keyword-based retrieval (dense/sparse) and semantic vector search to produce highly accurate, context-relevant results.
-
----
-
-## 🆕 What's New in v1.3
-- 🏁 **Minimal Monochrome UI**: Upgraded the design system to a clean, black-and-white (monochrome) theme completely free of gradients.
-- 🎯 **Polished Font Stack**: Integrated Sora (headings/logos), Inter (body/tables/sidebar), and JetBrains Mono (code blocks/outputs).
-- 🧩 **Professional Vector Icons**: Replaced emoji indicators with clean SVG icons via `lucide-react`.
-- 🎛️ **Decluttered Dynamic Sidebar**: Upload buttons now appear contextually under their respective tabs, and tab pill text wrapping is resolved.
-- ⚡ **Dynamic suggested questions**: Quick actions are dynamically generated using the LLM based on the active document/project context instead of being hardcoded.
-- 🔧 **Layout Fixes**: Corrected line overlaps and overflow wrapping for extremely long filenames.
-
----
-
-## 🆕 What's New in v1.2
-
-- 📄 **Multi-Format Support**: Upload PDFs, Word documents (`.docx`), Plain Text/Markdown (`.txt`, `.md`), Code/Data (`.py`, `.js`, `.json`, `.csv`, `.html`).
-- 🖼️ **OCR Integration**: Built-in Optical Character Recognition (OCR.space API) to extract text from images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`) and scanned/image-only PDFs.
-- 📦 **Batch File Upload**: Upload multiple files simultaneously in a single click.
-- 🛠️ **Unified Document Processing Engine**: Modular `DocumentReaderService` for smart text extraction with automated OCR fallback.
-- 🎨 **Enhanced UI Feedback**: Multi-file select UI, dynamic batch status indicators, and file type handling.
 
 ---
 
@@ -58,51 +53,49 @@
 
 ✅ Built for smooth research workflows  
 ✅ Designed with a clean dashboard-like interface  
+✅ Integrated with `RaavOne-Memory` SDK for persistent context tracking  
 ✅ Provides page-level citations for every answer  
 ✅ Smart OCR engine for image-heavy & scanned documents  
 
 ---
 
-## 🖼️ GUI Highlights
+## 🖼️ GUI & Scope Selector Highlights
 
-### 🌓 Monochrome Workspace (Dark & Light)
-
-| Dark Mode | Light Mode |
-| --- | --- |
-| ![Dark Mode Screen](assets/dark_mode.png) | ![Light Mode Screen](assets/light_mode.png) |
-
-### 🎛️ Sidebar & Header Workspace
-- Batch upload single or multiple documents of various formats (`.pdf`, `.docx`, `.txt`, `.png`, `.jpg`, etc.)
-- View and manage indexed files instantly in real-time
-- Reset context with one click
-
-### 🔍 Smart Search Modes
-- **Single Document Mode** → Deep focus on one selected file  
-- **Global Mode** → Search across all indexed documents simultaneously
-
-### 📌 Citation-Rich Responses
-Every answer includes:
-- Source document name
-- Page reference (`Page: N`)
-- Relevance/similarity confidence
-
-### 💬 Smooth Chat Experience
-- Persistent session-like conversation flow
-- Rich Markdown code & table rendering
-- Clean interaction for iterative Q&A and research loops
+### ✦ ChatGPT-Style Context Scope Selector
+```text
+┌───────────────────────────────────────────────┐
+│ Context Scope                                 │
+│                                               │
+│ ✦  All Documents (6)                     ✓   │
+│ ☑  Selected Documents (2)                     │
+│ 📄 Current Document                           │
+│ ⚡ No Context (General AI)                     │
+│                                               │
+│ ───────────────────────────────────────────── │
+│                                               │
+│ TARGET DOCUMENTS                              │
+│ 🔍 Search documents...                        │
+│                                               │
+│ ☑ Resume (Master Profile).pdf                 │
+│ ☑ Internship.pdf                              │
+│ ☐ DBMS Assignment.docx                        │
+│ ☐ madurai_companies.txt                       │
+└───────────────────────────────────────────────┘
+```
 
 ---
 
 ## ✨ Core Features
 
+- ✅ **RaavOne-Memory Engine**: SQLite-backed session tracking, user preference memory, and memory importance ratings
 - ✅ **Multi-Format & Image Support**: PDFs, Word, Markdown, Code, Plain Text, and Images
 - ✅ **Automated OCR Integration**: Extract text from scans & images via OCR.space
 - ✅ **Batch File Processing**: Select and process multiple files at once
 - ✅ **Page-aware citation mapping**: Pinpoint exact sources for retrieved content
-- ✅ **Dynamic context switching**: Easily target a single document or search globally
+- ✅ **Dynamic Scope Selector**: Target all documents, custom multi-selected files, single file, or general AI
 - ✅ **Local embeddings + FAISS vector indexing**: High-speed, local similarity search
-- ✅ **Groq-powered low-latency LLM**: Rapid, accurate responses
-- ✅ **Responsive React UI**: Clean glassmorphism styling and smooth layout
+- ✅ **Groq-powered low-latency LLM**: Rapid, accurate responses with multi-model fallback retry loop
+- ✅ **Responsive React UI**: Collapsible sidebar, monochrome aesthetics, and settings modal
 
 ---
 
@@ -118,12 +111,13 @@ Every answer includes:
 ┌──────────────▼───────────────────────────────▼──────────────┐
 │                      FastAPI Backend                        │
 ├─────────────────────────────────────────────────────────────┤
+│ Memory SDK             ──► RaavOne-Memory (SQLite DB)       │
 │ Document Reader Engine ──► PyMuPDF / docx / Plain Text       │
 │ OCR Engine             ──► OCR.space API (Scans & Images)   │
 │ Text Chunking          ──► Recursive Text Splitter          │
 │ Text Embedding         ──► MiniLM (SentenceTransformers)    │
 │ Vector Retrieval       ──► FAISS Local Index                │
-│ LLM Response           ──► Groq API                         │
+│ LLM Response           ──► Groq API (Fallback Retry Loop)  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -133,11 +127,12 @@ Every answer includes:
 
 ### Frontend
 - **React** & **Vite**
-- **Custom CSS** (glassmorphism + responsive layout)
+- **Custom CSS** (monochrome layout + responsive design system)
 - **Lucide Icons** & **React Markdown**
 
 ### Backend
 - **FastAPI**
+- **RaavOne-Memory SDK** (`site-packages/app`)
 - **FAISS** (Vector Indexing)
 - **SentenceTransformers** (`all-MiniLM-L6-v2`)
 - **PyMuPDF (Fitz)** & **python-docx**
@@ -208,33 +203,21 @@ RaavOne-Minds/
 │   ├── app/
 │   │   ├── api/          # API routing (upload, chat, retrieve)
 │   │   ├── core/         # Config and setup
-│   │   ├── services/     # Parsing, OCR, embedding, search pipeline
+│   │   ├── services/     # Parsing, OCR, embedding, memory service
+│   │   │   ├── memory_service.py          # RaavOne-Memory SDK wrapper
 │   │   │   ├── document_reader_service.py # Multi-format document parser
 │   │   │   ├── ocr_service.py             # OCR.space API handler
-│   │   │   ├── chunk_service.py           # Text chunking logic
 │   │   │   └── embedding_service.py       # SentenceTransformers integration
 │   │   └── vectordb/     # FAISS local index persistence
 │   └── requirements.txt
 └── frontend/
     └── ui/
         ├── src/
-        │   ├── App.jsx   # Main UI + batch state management
-        │   ├── App.css   # Theme, layout, transitions
+        │   ├── App.jsx   # Main UI + scope selector + settings state
+        │   ├── App.css   # Monochrome styling, popover & modal layout
         │   └── main.jsx
         └── package.json
 ```
-
----
-
-## 🧪 Typical User Journey
-
-1. Launch the dashboard in browser  
-2. Upload single or multiple documents/images from sidebar or header  
-3. Automatic OCR runs on images and scanned document pages  
-4. Choose query mode (single document focus or global search)  
-5. Ask natural language questions in chat  
-6. Validate answers using page-level citations  
-7. Reset context and continue new research  
 
 ---
 
@@ -242,17 +225,9 @@ RaavOne-Minds/
 
 - Your documents remain in your local environment
 - Embeddings and FAISS index are stored locally
+- Conversation history is logged locally via `RaavOne-Memory`
 - OCR image parsing uses secure API connections
 - Only relevant retrieved chunks are sent for answer generation
-
----
-
-## 🛣️ Roadmap
-
-- Token streaming responses
-- Source preview thumbnails & document reader modal
-- Dark / Light theme customizer
-- Dockerized container setup
 
 ---
 
@@ -266,9 +241,3 @@ Open source project under the MIT License.
 
 **Mogesh Developer**  
 GitHub: https://github.com/mogesh-developer/RaavOne-Minds
-
----
-
-## ⭐ Support
-
-If this project helped you, please **star the repo** on GitHub!
